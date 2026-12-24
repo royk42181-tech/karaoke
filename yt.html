@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body{margin:0;height:100%;overflow:hidden;background:#000}</style></head>
+<body><div id="p"></div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+// Host this file on HTTPS and put its address in Config.YouTubeBridge
+const query = new URLSearchParams(location.search);
+const id = query.get('v') || '';
+const muted = query.get('mute') === '1'; // the in-game screen
+let player, ready = false, want = { pos: 0, vol: 0 };
+function apply() {
+  if (!ready) return;
+  if (muted) player.mute();
+  player.setVolume(Math.round(want.vol * 100));
+  if (want.paused) { player.pauseVideo(); return; }
+  const length = player.getDuration();
+  if (length && want.pos >= length - 1) return;
+  if (Math.abs(player.getCurrentTime() - want.pos) > 1.2) player.seekTo(want.pos, true);
+  if (player.getPlayerState() !== 1) player.playVideo();
+}
+function onYouTubeIframeAPIReady() {
+  if (!/^[\w-]{11}$/.test(id)) return;
+  player = new YT.Player('p', {
+    videoId: id, width: muted ? '100%' : 200, height: muted ? '100%' : 200,
+    playerVars: { autoplay: 1, controls: 0, playsinline: 1, mute: muted ? 1 : 0, disablekb: 1, rel: 0 },
+    events: {
+      onReady: () => { ready = true; apply(); },
+      onStateChange: e => { if (e.data === 0) parent.postMessage({ type: 'ended' }, '*'); }
+    }
+  });
+}
+addEventListener('message', e => {
+  if (e.source !== parent || !e.data || e.data.type !== 'sync') return;
+  want = e.data;
+  apply();
+});
+</script></body></html>
